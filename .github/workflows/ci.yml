@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:   # Actions 画面から手動で実行（全履歴の秘密情報チェックなど）
 
 permissions:
   contents: read
