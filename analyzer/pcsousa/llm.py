@@ -1,10 +1,12 @@
 """OpenAI 互換サーバー（/v1/chat/completions。llama-server など）の呼び出し。"""
 import base64
+import hashlib
 import io
 import json
 import re
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 from .common import log
 
@@ -14,12 +16,15 @@ class LLMError(RuntimeError):
 
 
 class Client:
-    def __init__(self, cfg):
+    def __init__(self, cfg, cache_dir=None):
         c = cfg["llm"]
         self.base = c["base_url"].rstrip("/")
         self.model = c["model"]
         self.timeout = c["timeout_sec"]
         self.max_output = c["max_output_tokens"]
+        # 応答のキャッシュ（途中で止まった解析を、同じ問い合わせをやり直さずに再開するため）
+        self.cache_dir = Path(cache_dir) if cache_dir else None
+        self.cache_hits = 0
 
     def _post(self, path, body):
         req = urllib.request.Request(self.base + path, data=json.dumps(body).encode(),
@@ -52,9 +57,27 @@ class Client:
         except (KeyError, IndexError, TypeError) as e:
             raise LLMError(f"応答の形式が想定外: {str(res)[:200]}") from e
 
+    def _cache_path(self, system, user_content, max_tokens):
+        key = json.dumps([self.model, system, user_content, max_tokens or self.max_output],
+                         ensure_ascii=False, sort_keys=True)
+        return self.cache_dir / (hashlib.sha256(key.encode()).hexdigest() + ".json")
+
     def chat_json(self, system, user_content, max_tokens=None):
-        text = self.chat(system, user_content, max_tokens)
-        return parse_json(text)
+        path = self._cache_path(system, user_content, max_tokens) if self.cache_dir else None
+        if path and path.exists():
+            try:
+                obj = json.loads(path.read_text(encoding="utf-8"))
+                self.cache_hits += 1
+                return obj
+            except ValueError:
+                pass   # 書きかけ等で壊れていれば問い合わせ直す
+        obj = parse_json(self.chat(system, user_content, max_tokens))
+        if path:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(path)
+        return obj
 
 
 def parse_json(text):

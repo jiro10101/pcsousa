@@ -9,6 +9,8 @@ Windows での PC 操作（アプリの切り替え・クリックした UI 要�
 - **打った文字は既定で記録しません。** キー入力は打鍵数だけ、フォームの値も残しません（設定で変更可）。
   パスワード欄・パスワードマネージャ・ログイン画面・銀行サイトは常に記録しません。
 
+**すぐ試す：** [Colab のノートブック](colab/)を開き、`USE_SAMPLE` にチェックを入れて実行すると、架空の 1 週間分のデータで解析の流れを試せます。
+
 > 現在は開発中（v0.1）です。計画は [docs/ROADMAP.md](docs/ROADMAP.md)、記録内容は [docs/PRIVACY.md](docs/PRIVACY.md) を参照してください。
 
 ## 全体の流れ
@@ -32,7 +34,7 @@ Windows での PC 操作（アプリの切り替え・クリックした UI 要�
 |---|---|
 | [`recorder/`](recorder/) | Windows 常駐の記録アプリ（Python）と Chrome 拡張 |
 | [`analyzer/`](analyzer/) | 取り込み・操作ステップ化・繰り返し検出・LLM による週次解析・HTML レポート |
-| `colab/` | Colab ノートブック（フェーズ 2 で追加） |
+| [`colab/`](colab/) | Colab ノートブック（GPU で LLM を動かして週次解析） |
 | [`contrib/nucbox/`](contrib/nucbox/) | Colab を使わず、自宅サーバー＋GPU 機で回す場合の systemd ユニット例 |
 | [`docs/`](docs/) | ロードマップ・プライバシー |
 

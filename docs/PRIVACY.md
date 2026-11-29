@@ -8,7 +8,7 @@
 |---|---|---|
 | Windows `%LOCALAPPDATA%\PCRecorder\` | 記録そのもの（暗号化。鍵は Windows の DPAPI で保護） | 記録した Windows ユーザー本人だけ |
 | 利用者の Google ドライブ（`export.out_dir` を設定した場合） | 日ごとの平文の束（tar.gz）、レポート | 利用者の Google アカウント |
-| Colab セッション | 解析中の一時データ（セッション終了で消える） | 利用者の Google アカウント |
+| Colab セッション | 解析中の一時データ、LLM（モデルは Hugging Face から取得し、このセッション内で動く） | 利用者の Google アカウント（Google の Colab 利用規約が適用される） |
 
 開発者や第三者のサーバーには一切送りません。Chrome 拡張も `127.0.0.1` の記録アプリにだけ送ります。
 

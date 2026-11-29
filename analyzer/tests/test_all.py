@@ -264,6 +264,31 @@ class TestWeekly(Base):
         self.assertTrue(img_calls[0]["messages"][1]["content"][1]["image_url"]["url"].startswith("data:image/jpeg"))
         self.assertIn("Excel保存", (out / "report.html").read_text())
 
+        # 2 回目は保存済みの応答を使い、LLM には問い合わせない（Colab が切れた後の再開）
+        n = len(calls)
+        self.cfg["llm"]["base_url"] = "http://127.0.0.1:9/v1"
+        from unittest import mock
+        with mock.patch.object(weekly.Client, "available", return_value=True):
+            result2, _ = weekly.run(self.cfg, dt.date(2026, 10, 17))
+        self.assertEqual(len(calls), n)
+        self.assertEqual(result2["llm"]["cache_hits"], n)
+        self.assertEqual(result2["final"]["top_tasks"][0]["name"], "Excel保存")
+
+
+class TestSample(Base):
+    def test_sample_week_finds_expense_routine(self):
+        import datetime as dt
+        from pcsousa import sample
+        paths = sample.generate(self.cfg["paths"]["incoming"], dt.date(2026, 11, 22), days=7)
+        self.assertEqual(len(paths), 5)   # 土日は記録なし
+        self.assertEqual(len(ingest.ingest(self.cfg)), 5)
+        self.cfg["llm"]["base_url"] = "http://127.0.0.1:9/v1"
+        result, out = weekly.run(self.cfg, dt.date(2026, 11, 22))
+        top = result["rule_repeats"][0]
+        self.assertEqual(len(top["days"]), 5)
+        self.assertIn("expense.example.com", json.dumps(top["example"], ensure_ascii=False))
+        self.assertTrue(any((self.cfg["paths"]["raw"] / "2026-11-16" / "shots").iterdir()))
+
 
 class TestTimeLimit(Base):
     def test_over_limit_still_writes_report(self):

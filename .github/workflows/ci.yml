@@ -23,6 +23,8 @@ jobs:
       - name: analyzer
         working-directory: analyzer
         run: python -m unittest -v tests.test_all
+      - name: notebook is generated from build_notebook.py
+        run: python colab/build_notebook.py /tmp/nb.ipynb && cmp colab/pcsousa_colab.ipynb /tmp/nb.ipynb
 
   secrets:
     runs-on: ubuntu-latest

@@ -174,7 +174,9 @@ def run(cfg, end_date, days_n=7, use_llm=True, max_images=None):
     result["app_usage"] = usage
     result["typing"] = patterns.typing_stats(days)
 
-    client = Client(cfg)
+    run_cfg = cfg.get("run", {})
+    cache_dir = cfg["paths"]["db"] / "llm_cache" / label if run_cfg.get("resume", True) else None
+    client = Client(cfg, cache_dir=cache_dir)
     if use_llm and days and client.available():
         result["llm"]["used"] = True
         c = cfg["llm"]
@@ -182,7 +184,6 @@ def run(cfg, end_date, days_n=7, use_llm=True, max_images=None):
         budget -= len(CHUNK_PROMPT)
         chunk_results = []
         chunks = render_chunks(days, budget)
-        run_cfg = cfg.get("run", {})
         work_deadline = t0 + (run_cfg.get("time_limit_min", 450) - run_cfg.get("merge_reserve_min", 20)) * 60
         for i, (lab, body) in enumerate(chunks, 1):
             if time.time() > work_deadline:
@@ -240,6 +241,9 @@ def run(cfg, end_date, days_n=7, use_llm=True, max_images=None):
     elif use_llm:
         result["llm"]["errors"].append("LLM に接続できなかったためルールベースの結果のみ")
 
+    if client.cache_hits:
+        result["llm"]["cache_hits"] = client.cache_hits
+        log.info("前回の途中結果を %d 件再利用しました", client.cache_hits)
     result["elapsed_sec"] = round(time.time() - t0)
     (out_dir / "report.json").write_text(json.dumps(result, ensure_ascii=False, indent=1))
     (out_dir / "report.html").write_text(report.render(result))

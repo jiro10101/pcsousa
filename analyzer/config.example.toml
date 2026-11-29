@@ -40,6 +40,8 @@ max_side = 1280
 time_limit_min = 240
 # 最終まとめ用に残しておく時間（分）。分割分析・画像解析はこの分だけ早く打ち切る
 merge_reserve_min = 20
+# LLM の応答を db/llm_cache/<週>/ に保存し、途中で止まってもやり直し時に再利用する
+resume = true
 
 [report]
 top_n = 10

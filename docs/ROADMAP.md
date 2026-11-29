@@ -13,8 +13,8 @@
 
 | # | 内容 | 状態 |
 |---|---|---|
-| 1 | **リポジトリ整備**：recorder / analyzer の統合、入力値の既定オフ、環境依存値の除去、Drive 同期フォルダへの書き出し（`recorder.bundle`）、伏せ字処理、CI、秘密情報の検査 | 進行中 |
-| 2 | **Colab 解析**：ノートブック（Drive マウント → llama.cpp(CUDA) → GGUF 取得 → llama-server → analyzer → レポート保存）。無料枠 T4 で動くモデル選定、途中再開 | 未着手 |
+| 1 | **リポジトリ整備**：recorder / analyzer の統合、入力値の既定オフ、環境依存値の除去、Drive 同期フォルダへの書き出し（`recorder.bundle`）、伏せ字処理、CI、秘密情報の検査 | 完了（public 化はオーナーが確認後に実施） |
+| 2 | **Colab 解析**：ノートブック（Drive マウント → llama.cpp(CUDA) → GGUF 取得 → llama-server → analyzer → レポート保存）。無料枠 T4 で動くモデル選定、途中再開、お試し用の合成データ | 進行中（実機 T4 での実測待ち） |
 | 3 | **Windows アプリ**：PyInstaller / Nuitka で exe 化、Inno Setup のインストーラー、コード署名、初回の同意画面、書き出しの定期実行、GitHub Releases で配布。Chrome 拡張をウェブストアへ申請 | 未着手 |
 | 4 | **PWA**：レポート閲覧（繰り返し作業・改善提案・傾向）。画面と機能をここで固める | 未着手 |
 | 5 | **ストアアプリ**：Capacitor で包んで Android（クローズドテスト）→ iOS | 未着手 |
