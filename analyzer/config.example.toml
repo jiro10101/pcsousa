@@ -1,0 +1,54 @@
+# pcsousa 解析側の設定。config.toml にコピーして編集する（無ければこのファイルが使われる）
+# 生データ: raw/YYYY-MM-DD/  受信: incoming/  レポート: reports/YYYY-Www/
+
+[paths]
+root = "../data"
+
+[ingest]
+# 送信途中のファイルを掴まないよう、最終更新からこの秒数たったものだけ取り込む
+min_age_sec = 120
+# archive/ に移した tar.gz を残す日数（0 なら取り込み後すぐ削除）
+archive_keep_days = 30
+
+[steps]
+# この秒数以上操作が空いたら別の作業セグメントとみなす
+segment_gap_sec = 300
+# LLM に渡す入力値の最大文字数
+max_value_chars = 200
+
+[llm]
+# OpenAI 互換サーバー（llama.cpp の llama-server など）。Colab では notebook が 127.0.0.1:8080 に立てる
+base_url = "http://127.0.0.1:8080/v1"
+model = "local"
+ctx_tokens = 32768
+max_output_tokens = 4096
+# トークン数の見積もり（日本語混じりなので 1 文字 = 1 トークンで保守的に）
+chars_per_token = 1.0
+timeout_sec = 1800
+
+[vision]
+enabled = true
+# 週あたりの画像解析の上限
+max_images_per_week = 200
+# 画像解析にかけてよい時間（分）。超えたら残りは打ち切る（[run] の全体上限が優先）
+time_budget_min = 150
+# VLM に送る前に縮小する長辺ピクセル
+max_side = 1280
+
+[run]
+# 解析全体の上限（分）。Colab の無料枠は数時間で切れることがあるので短めにする
+time_limit_min = 240
+# 最終まとめ用に残しておく時間（分）。分割分析・画像解析はこの分だけ早く打ち切る
+merge_reserve_min = 20
+
+[report]
+top_n = 10
+
+[notify]
+# 通知コマンド（本文を標準入力で渡す）。空なら journal に出すだけ。
+# 例: command = "curl -s -H 'Title: pcsousa' --data-binary @- https://ntfy.sh/<秘密のトピック名>"
+command = ""
+
+[disk]
+# データ置き場の空きがこれを下回ったら通知（1 日 1 回まで）
+min_free_gb = 5

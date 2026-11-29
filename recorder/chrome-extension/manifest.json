@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "PC Recorder Bridge",
+  "version": "0.1.0",
+  "description": "ブラウザ操作（URL・クリック要素・フォーム入力）をローカルのPC Recorderに送ります。外部には送信しません。",
+  "permissions": ["tabs", "storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "options_page": "options.html",
+  "incognito": "not_allowed"
+}

@@ -1,0 +1,65 @@
+# PC Recorder 設定例。%LOCALAPPDATA%\PCRecorder\config.yaml に置くと読み込まれる。
+# 書いていない項目は既定値のまま。
+
+storage:
+  # data_dir: "D:\\PCRecorder"     # 既定: %LOCALAPPDATA%\PCRecorder
+  retention_days: 30
+
+keyboard:
+  record_text: false                # true にすると入力文字・フォームの値も残す（既定はキー数だけ）
+  flush_idle_sec: 3.0
+  browser_text_from_extension: true # ブラウザの入力値は拡張機能から取る（パスワード欄を確実に除外できる）
+  record_text_when_unknown: false   # 入力欄の種類が判定できない時は文字を残さない
+
+screenshot:
+  enabled: true
+  periodic_sec: 30
+  min_interval_sec: 2
+  max_width: 1600
+  webp_quality: 60
+  diff_threshold: 1.5
+
+clipboard:
+  enabled: true
+  store_content: false              # true で内容（先頭500文字）も残す
+
+uia:
+  skip_processes: ["chrome.exe", "msedge.exe"]
+
+exclusions:
+  processes:
+    - KeePass.exe
+    - KeePassXC.exe
+    - 1Password.exe
+    - Bitwarden.exe
+    - CredentialUIBroker.exe
+    - LogonUI.exe
+    - consent.exe
+    - LockApp.exe
+  window_title_patterns:
+    - "(?i)keepass"
+    - "(?i)bitwarden"
+    - "(?i)1password"
+    - "ネットバンキング"
+  url_patterns:
+    - "(?i)^https?://accounts\\.google\\.com/"
+    - "(?i)^https?://login\\."
+    - "(?i)/(login|signin|sign_in|sign-in|auth|oauth2?)(/|\\?|$)"
+    - "(?i)^https?://[^/]*bank[^/]*/"
+
+hotkeys:
+  pause_toggle: "<ctrl>+<alt>+<shift>+p"
+  task_toggle: "<ctrl>+<alt>+<shift>+t"
+
+bridge:
+  enabled: true
+  port: 47811
+
+idle:
+  threshold_sec: 300
+
+export:
+  # 解析に渡す日ごとの束の書き出し先（python -m recorder.bundle）。Google ドライブの同期フォルダなど
+  out_dir: ""                       # 例: "G:\\マイドライブ\\pcsousa\\incoming"
+  host: "pc"                        # ファイル名に付ける名前
+  shots: true                       # スクリーンショットも含める

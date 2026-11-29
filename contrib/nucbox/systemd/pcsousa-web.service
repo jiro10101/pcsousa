@@ -1,0 +1,14 @@
+[Unit]
+Description=pcsousa: 見える化ページの配信（LAN / VPN 内だけで使うこと。インターネットに公開しない）
+After=network-online.target
+
+[Service]
+# BIND には自宅 LAN や Tailscale など、信頼できるネットワークのアドレスを指定する
+Environment=BIND=127.0.0.1
+ExecStart=/usr/bin/python3 -m http.server 8095 --bind ${BIND} --directory %h/pcsousa/data/web
+Restart=on-failure
+RestartSec=15
+UMask=0077
+
+[Install]
+WantedBy=default.target

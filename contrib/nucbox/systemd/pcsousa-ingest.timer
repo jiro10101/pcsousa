@@ -1,0 +1,10 @@
+[Unit]
+Description=pcsousa: 受信データの取り込み（30 分ごと）
+
+[Timer]
+OnCalendar=*:0/30
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

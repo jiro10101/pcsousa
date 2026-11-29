@@ -1,0 +1,13 @@
+[Unit]
+Description=pcsousa: 週次解析（LLM で繰り返し作業・改善提案）
+After=network-online.target
+
+[Service]
+# PCSOUSA_ANALYZER_DIR / PCSOUSA_GPU_HOST などを書いたファイル
+EnvironmentFile=%h/.config/pcsousa/weekly.env
+Type=oneshot
+WorkingDirectory=%h/pcsousa/analyzer
+ExecStart=%h/pcsousa/contrib/nucbox/weekly.sh
+UMask=0077
+# 全体で 8 時間。解析本体は config.toml [run] の上限（7.5 時間）で先に切り上げる
+TimeoutStartSec=8h

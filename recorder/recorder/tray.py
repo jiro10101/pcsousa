@@ -1,0 +1,112 @@
+"""タスクトレイ表示（S-06 記録中であることを常に表示）と操作メニュー。"""
+from __future__ import annotations
+
+import logging
+import os
+import threading
+
+import pystray
+from PIL import Image, ImageDraw
+
+log = logging.getLogger(__name__)
+
+COLORS = {"recording": (220, 40, 40), "task": (240, 150, 0), "paused": (140, 140, 140)}
+
+
+def _icon(state: str) -> Image.Image:
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse((6, 6, 58, 58), fill=COLORS[state] + (255,), outline=(255, 255, 255, 255), width=4)
+    if state == "paused":
+        d.rectangle((22, 18, 29, 46), fill="white")
+        d.rectangle((35, 18, 42, 46), fill="white")
+    return img
+
+
+def ask_task_name(callback) -> None:
+    """タスク名を尋ねる小さなダイアログ（別スレッドで Tk を起動）。"""
+    def run():
+        import tkinter as tk
+        from tkinter import simpledialog
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        name = simpledialog.askstring("タスクの目印", "タスク名（例: note記事を投稿）", parent=root)
+        root.destroy()
+        if name and name.strip():
+            callback(name.strip())
+    threading.Thread(target=run, name="task-dialog", daemon=True).start()
+
+
+class Tray:
+    def __init__(self, recorder, token: str, on_quit, open_timeline):
+        self.rec = recorder
+        self.token = token
+        self.on_quit = on_quit
+        self.open_timeline = open_timeline
+        self.icon = pystray.Icon("PCRecorder", _icon("recording"), "PC Recorder: 記録中",
+                                 menu=self._menu())
+        recorder.on_state_change = self.refresh
+
+    def _state(self) -> str:
+        if self.rec.paused:
+            return "paused"
+        return "task" if self.rec.task else "recording"
+
+    def _label(self, _item=None) -> str:
+        if self.rec.paused:
+            return "状態: 一時停止中"
+        if self.rec.task:
+            return f"状態: 記録中（タスク: {self.rec.task['name']}）"
+        return "状態: 記録中"
+
+    def _menu(self):
+        M = pystray.MenuItem
+        return pystray.Menu(
+            M(self._label, None, enabled=False),
+            pystray.Menu.SEPARATOR,
+            M(lambda _: "再開" if self.rec.paused else "一時停止",
+              lambda: self.rec.command("pause_toggle"), default=True),
+            M("タスク開始…", lambda: ask_task_name(lambda n: self.rec.command("task_start", n)),
+              enabled=lambda _: self.rec.task is None),
+            M("タスク終了", lambda: self.rec.command("task_end"),
+              enabled=lambda _: self.rec.task is not None),
+            pystray.Menu.SEPARATOR,
+            M("今日のタイムラインを開く", lambda: threading.Thread(
+                target=self.open_timeline, daemon=True).start()),
+            M("拡張機能用トークンをコピー", self._copy_token),
+            M("データフォルダを開く", lambda: os.startfile(self.rec.cfg.data_dir)),
+            pystray.Menu.SEPARATOR,
+            M("記録を終了", self._quit),
+        )
+
+    def refresh(self, _rec=None):
+        state = self._state()
+        self.icon.icon = _icon(state)
+        self.icon.title = "PC Recorder: " + self._label().removeprefix("状態: ")
+        try:
+            self.icon.update_menu()
+        except Exception:
+            pass
+
+    def _copy_token(self):
+        import win32clipboard
+        win32clipboard.OpenClipboard()
+        try:
+            win32clipboard.EmptyClipboard()
+            win32clipboard.SetClipboardText(self.token, 13)   # CF_UNICODETEXT
+        finally:
+            win32clipboard.CloseClipboard()
+
+    def _quit(self):
+        self.on_quit()
+        self.icon.stop()
+
+    def run(self):
+        self.icon.run()          # メインスレッドで呼ぶ
+
+    def stop(self):
+        try:
+            self.icon.stop()
+        except Exception:
+            pass

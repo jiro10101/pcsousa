@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# 個人の設定・データ（絶対にコミットしない）
+analyzer/config.toml
+recorder/config.yaml
+data/
+incoming/
+raw/
+archive/
+reports/
+web/
+db/
+*.tar.gz
+*.tar.gz.sha256
+*.webp
+*.jsonl
+*.jsonl.enc
+*.enc
+key.bin
+bridge_token.txt
+*_log.txt
+*.env
