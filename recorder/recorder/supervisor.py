@@ -15,6 +15,13 @@ from .config import load_config
 BACKOFF = [5, 10, 30, 60, 120, 300]
 
 
+def child_command(argv: list) -> list:
+    """Recorder 本体を起動するコマンド。exe（PyInstaller）なら自分自身を --child 付きで起動する。"""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--child", *argv]
+    return [sys.executable, "-m", "recorder", *argv]
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     cfg = load_config(argv[argv.index("--config") + 1] if "--config" in argv else None)
@@ -29,7 +36,7 @@ def main(argv=None) -> int:
     while True:
         started = time.time()
         log("Recorder を起動します")
-        code = subprocess.call([sys.executable, "-m", "recorder", *argv])
+        code = subprocess.call(child_command(argv))
         if code == 0:
             log("Recorder が正常終了しました")
             return 0

@@ -70,7 +70,9 @@ class BridgeServer:
                     return self._reply(404)
                 if not self._authorized():
                     return self._reply(403)
-                self._reply(200, {"ok": True, "paused": bridge.rec.paused})
+                # record_text: 拡張機能が入力値を送ってよいか（false なら拡張側で値を捨てる）
+                self._reply(200, {"ok": True, "paused": bridge.rec.paused,
+                                  "record_text": bool(bridge.rec.cfg.keyboard.record_text)})
 
             def do_POST(self):
                 if self.path != "/event":

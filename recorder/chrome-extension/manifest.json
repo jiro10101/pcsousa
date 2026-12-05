@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "PC Recorder Bridge",
-  "version": "0.1.0",
-  "description": "ブラウザ操作（URL・クリック要素・フォーム入力）をローカルのPC Recorderに送ります。外部には送信しません。",
+  "version": "0.2.0",
+  "description": "ブラウザ操作（URL・クリック要素）をこの PC の pcsousa 記録アプリに送ります。外部には送信しません。入力値は記録アプリで許可した場合だけ送ります。",
   "permissions": ["tabs", "storage"],
   "host_permissions": ["http://127.0.0.1/*"],
   "background": { "service_worker": "background.js" },

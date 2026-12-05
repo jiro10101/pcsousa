@@ -1,7 +1,8 @@
 """起動: python -m recorder [--config PATH] [--no-tray]
 
-ふだんは supervisor（python -m recorder.supervisor）経由で、タスクスケジューラから
-ログオン時に起動する。
+ふだんは見張りプロセス（recorder.supervisor）経由で起動する。配布用 exe では
+スタートアップの pcsousa-recorder.exe が見張りプロセスになり、これを --child 付きで起動する。
+初回は同意画面（recorder.consent）を出し、同意されなければ記録せずに終了する。
 """
 from __future__ import annotations
 
@@ -45,6 +46,13 @@ def main(argv=None) -> int:
     if mutex is None:
         log.info("すでに起動しています。終了します。")
         return 0
+
+    from . import consent
+    if not consent.has_consent(cfg.data_dir):
+        if not consent.ask(cfg.data_dir, cfg.export.out_dir):
+            log.info("同意されなかったため、記録せずに終了します")
+            return 0      # 正常終了なので見張りプロセスも再起動しない
+        cfg = load_config(a.config)   # 同意画面で選んだ書き出し先を読み直す
 
     # 高DPI環境で座標とスクショの大きさがずれないようにする
     try:

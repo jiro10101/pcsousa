@@ -6,14 +6,42 @@ async function settings() {
   return chrome.storage.local.get({ token: "", port: DEFAULT_PORT });
 }
 
+// 入力値（フォームの値・編集欄の本文）を Recorder に送ってよいか。
+// Recorder の設定 keyboard.record_text に従う。分からない間（起動直後・接続失敗）は送らない。
+let valuesAllowed = false;
+let policyCheckedAt = 0;
+
+async function refreshPolicy(token, port) {
+  if (Date.now() - policyCheckedAt < 5 * 60 * 1000) return;
+  policyCheckedAt = Date.now();
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/ping`, { headers: { "X-Recorder-Token": token } });
+    if (r.ok) valuesAllowed = (await r.json()).record_text === true;
+  } catch (_) {
+    valuesAllowed = false;
+  }
+}
+
+function scrub(ev) {
+  if (valuesAllowed || ev.kind !== "input") return ev;
+  const out = { ...ev, no_text: "disabled" };
+  delete out.value;
+  if (out.el && typeof out.el === "object") {
+    const { text, ...rest } = out.el;
+    out.el = rest;
+  }
+  return out;
+}
+
 async function send(ev) {
   const { token, port } = await settings();
   if (!token) return;
+  await refreshPolicy(token, port);
   try {
     await fetch(`http://127.0.0.1:${port}/event`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Recorder-Token": token },
-      body: JSON.stringify({ ts: Date.now() / 1000, ...ev }),
+      body: JSON.stringify({ ts: Date.now() / 1000, ...scrub(ev) }),
     });
   } catch (_) {
     // Recorder 未起動

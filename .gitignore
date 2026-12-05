@@ -24,3 +24,8 @@ key.bin
 bridge_token.txt
 *_log.txt
 *.env
+
+# ビルド成果物
+build/
+dist/
+packaging/app.ico

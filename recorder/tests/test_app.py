@@ -275,3 +275,26 @@ def test_text_not_recorded_by_default(env):
     assert "value" not in ti and "typed" not in ti and ti["keys"] == 10
     bi = [e for e in evs if e["type"] == "browser_input"][0]
     assert "value" not in bi and "text" not in bi["el"] and bi["no_text"] == "disabled"
+
+
+def test_auto_export_writes_bundle(env, tmp_path):
+    rec, pf, clock, advance, events = env
+    out = tmp_path / "drive" / "incoming"
+    rec.cfg.export.out_dir = str(out)
+    rec.cfg.export.interval_min = 60
+    advance(1)
+    rec._export_thread.join(10)
+    assert (out / "pc_2026-10-15.tar.gz").exists() and (out / "pc_2026-10-15.tar.gz.sha256").exists()
+    first = rec._export_thread
+    advance(60)                       # 間隔（60 分）が過ぎるまでは書き出さない
+    assert rec._export_thread is first
+    rec.command("export_now")         # トレイの「今すぐ書き出す」
+    advance(0.1)
+    assert rec._export_thread is not first
+    rec._export_thread.join(10)
+
+
+def test_no_export_without_out_dir(env):
+    rec, pf, clock, advance, events = env
+    advance(1)
+    assert rec._export_thread is None

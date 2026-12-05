@@ -110,6 +110,7 @@ class ExportConfig:
     out_dir: str = ""
     host: str = "pc"                   # ファイル名に付ける名前（PC 名を出したくなければ既定のまま）
     shots: bool = True                 # スクリーンショットも含めるか
+    interval_min: int = 60             # 記録中に自動で書き出す間隔（分）。0 なら自動では書き出さない
 
 
 @dataclass

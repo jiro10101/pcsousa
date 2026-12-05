@@ -10,6 +10,7 @@ import datetime as dt
 import logging
 import os
 import queue
+import threading
 import time
 import uuid
 
@@ -72,6 +73,8 @@ class Recorder:
         self._press: dict = {}
         self._last_stats = 0.0
         self._last_purge = 0.0
+        self._last_export = 0.0
+        self._export_thread = None
         self.dropped = 0
         self.shots_skipped_nochange = 0
         self._proc = psutil.Process(os.getpid())
@@ -326,6 +329,8 @@ class Recorder:
             self._task_start(ts, str(arg or "無題のタスク")[:200])
         elif name == "task_end":
             self._task_end(ts)
+        elif name == "export_now":
+            self._maybe_export(ts, force=True)
         else:
             log.warning("不明なコマンド: %s", name)
 
@@ -377,6 +382,32 @@ class Recorder:
             self._stats(now)
         if now - self._last_purge >= PURGE_SEC:
             self._purge(now)
+        self._maybe_export(now)
+
+    # --- 解析に渡す束の自動書き出し（export.out_dir を設定した時だけ）
+    def _maybe_export(self, now: float, force: bool = False) -> None:
+        e = self.cfg.export
+        if not e.out_dir or (e.interval_min <= 0 and not force):
+            return
+        if not force and now - self._last_export < e.interval_min * 60:
+            return
+        if self._export_thread and self._export_thread.is_alive():
+            return
+        self._last_export = now
+        self._export_thread = threading.Thread(target=self._export, args=(now,), name="export", daemon=True)
+        self._export_thread.start()
+
+    def _export(self, now: float) -> None:
+        from . import bundle   # 遅延 import（起動を軽くする）
+        e = self.cfg.export
+        today = dt.datetime.fromtimestamp(now).date()
+        for d in (today - dt.timedelta(days=1), today):
+            try:
+                p = bundle.build(self.cfg.data_dir, self.store.cipher, d.isoformat(), e.out_dir, e.host, shots=e.shots)
+                if p:
+                    log.info("書き出しました: %s", p)
+            except Exception:
+                log.exception("書き出しに失敗しました（%s → %s）", d, e.out_dir)
 
     def _poll_window(self, now: float, force: bool = False) -> None:
         if not force and now - self._last_poll < WINDOW_POLL_SEC:

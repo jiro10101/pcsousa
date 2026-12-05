@@ -75,6 +75,10 @@ class Tray:
             M("今日のタイムラインを開く", lambda: threading.Thread(
                 target=self.open_timeline, daemon=True).start()),
             M("拡張機能用トークンをコピー", self._copy_token),
+            M("今すぐ書き出す", lambda: self.rec.command("export_now"),
+              enabled=lambda _: bool(self.rec.cfg.export.out_dir)),
+            M("書き出し先を開く", lambda: os.startfile(self.rec.cfg.export.out_dir),
+              enabled=lambda _: bool(self.rec.cfg.export.out_dir)),
             M("データフォルダを開く", lambda: os.startfile(self.rec.cfg.data_dir)),
             pystray.Menu.SEPARATOR,
             M("記録を終了", self._quit),
