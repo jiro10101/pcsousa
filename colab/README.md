@@ -27,21 +27,27 @@
   db/         操作ステップ、LLM の途中結果（llm_cache/）
   reports/    週ごとのレポート（report.html / report.json）
   web/        週をまたいだ一覧ページ
-  cache/      ビルドした llama.cpp（と、選んだ場合はモデル）
+  cache/      llama.cpp のビルド結果、選んだ場合はモデル
   config.toml あれば①の設定より優先（analyzer/config.example.toml を元に作る）
 ```
 
-## モデル
+## LLM の動かし方とモデル
 
-①で選べます。既定は Qwen3-VL-8B-Instruct（Q4_K_M、画像対応）です。T4（16GB）でコンテキスト長 32768 まで動く大きさのものを候補にしています。
-モデルは Hugging Face から各自のセッションにダウンロードされます。使う前に各モデルの利用条件を確認してください。
+既定では [Ollama](https://ollama.com) を使います。インストールは 1〜2 分で、ビルドは要りません。
+①で `BACKEND` を `llama.cpp` にすると、llama.cpp を T4 向けに自分でビルドして使います。
+初回のビルドに 30〜60 分かかりますが、結果はドライブの `cache/` に保存され、2 回目からは数秒で復元されます。
 
-| 候補 | 画像 | メモ |
+モデルは①で選べます。各自のセッションにダウンロードされるので、使う前に各モデルの利用条件を確認してください。
+T4（16GB）でコンテキスト長 32768 まで動く大きさのものを候補にしています。
+
+| Ollama のモデル名 | 画像 | メモ |
 |---|---|---|
-| `Qwen/Qwen3-VL-8B-Instruct-GGUF:Q4_K_M` | あり | 既定。日本語・JSON 出力が安定 |
-| `ggml-org/Qwen2.5-VL-7B-Instruct-GGUF:Q4_K_M` | あり | 1 世代前。動かない時の代替 |
-| `ggml-org/gemma-3-12b-it-GGUF:Q4_K_M` | あり | 大きめ。コンテキストを 16384 に下げると安全 |
-| `ggml-org/gemma-3-4b-it-GGUF:Q4_K_M` | あり | 軽い。試運転向け |
+| `qwen3-vl:8b-instruct-q4_K_M` | あり | 既定。日本語・JSON 出力が安定 |
+| `qwen2.5vl:7b` | あり | 1 世代前。動かない時の代替 |
+| `gemma3:12b` | あり | 大きめ。コンテキストを 16384 に下げると安全 |
+| `gemma3:4b` | あり | 軽い。試運転向け |
+
+llama.cpp の場合は `HF_MODEL` に Hugging Face の GGUF（例 `Qwen/Qwen3-VL-8B-Instruct-GGUF:Q4_K_M`）を指定します。
 
 ## 途中で切れたら
 
