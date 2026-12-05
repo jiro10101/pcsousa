@@ -252,11 +252,24 @@ def py(args):
 
 if USE_SAMPLE:
     py(f"pcsousa.sample --end-date {end}")
-print("解析する期間:", end - dt.timedelta(days=6), "〜", end)
+days = [(end - dt.timedelta(days=i)).isoformat() for i in range(7)]
+n_new = len(list((DRIVE / "incoming").glob("*.tar.gz")))
+n_have = sum((DRIVE / "raw" / d / "events.jsonl").exists() for d in days)
+if n_new == 0 and n_have == 0:
+    raise SystemExit("解析する記録がありません。記録アプリで incoming/ に書き出すか、"
+                     "①で USE_SAMPLE にチェックを入れて ① からやり直してください。")
+print("解析する期間:", days[-1], "〜", days[0], f"（未取り込み {n_new} 件、取り込み済み {n_have} 日）")
 ''')
 
 code(r'''
 #@title ⑥ 取り込みと週次解析（時間がかかります）
+try:  # LLM が動いていないまま進むと、LLM なしの薄いレポートになってしまうので先に確かめる
+    alive = server_proc.poll() is None
+    urllib.request.urlopen(f"http://127.0.0.1:{PORT}/v1/models", timeout=10).read()
+except Exception:
+    alive = False
+if not alive:
+    raise SystemExit("LLM サーバーが動いていません。④を実行して「起動しました」と出てから、もう一度⑥を実行してください。")
 py("pcsousa.ingest")
 py(f"pcsousa.weekly --end-date {end}")
 py("pcsousa.dashboard")
