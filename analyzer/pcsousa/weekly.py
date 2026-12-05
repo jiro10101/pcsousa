@@ -57,7 +57,15 @@ MERGE_PROMPT = """1 週間（{start}〜{end}）の PC 操作の分析材料で�
 [4] 要所のスクリーンショットの説明:
 {vision}
 
-重複をまとめ、自動化の効果が大きい順に繰り返し作業トップ{top_n}と、改善提案を出してください。次の JSON だけを出力:
+まとめ方の注意:
+- 1 つの作業の途中の手順（例:「コピー」「画面を開く」「貼り付け」）を、別の作業として数えないでください。
+  同じ流れの一部なら 1 つの作業にまとめ、手順は steps に書きます。該当する作業が少なければ、{top_n} 件に満たなくてかまいません。
+- 頻度と時間は、記録のある {n_days} 日（{days}）だけを根拠にしてください。記録のない日を含めて週 7 日に換算しないでください。
+- スクリーンショットの説明は補足です。操作ログに裏付けのない作業を、画像の説明だけから作らないでください。
+- improvements は top_tasks の言い換えにしないでください。手順の見直し、入力ミスの防止、ツールの使い方など、
+  作業のやり方そのものを変える提案を 3〜5 件出してください。
+
+自動化の効果が大きい順に、繰り返し作業トップ{top_n}（以内）と改善提案を出してください。次の JSON だけを出力:
 {{"summary": "今週の作業の傾向（3〜5文）",
  "top_tasks": [{{"rank": 1, "name": "作業名", "description": "内容", "apps": ["アプリ"],
    "frequency": "頻度（例: 毎日2回）", "est_minutes_per_week": 分,
@@ -229,7 +237,7 @@ def run(cfg, end_date, days_n=7, use_llm=True, max_images=None):
         vis_brief = [f"{v['when']} [{v['app']}] {v['screen']} / {v['task']}" for v in vision]
         share = budget // 4
         prompt = MERGE_PROMPT.format(
-            start=start, end=end, top_n=top_n,
+            start=start, end=end, top_n=top_n, n_days=len(days), days="、".join(sorted(days)),
             repeats=compact(rep_brief, share), usage=compact(usage, 2000),
             chunks=compact(chunk_results, share * 2), vision=compact(vis_brief, share))
         try:

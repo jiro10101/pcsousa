@@ -47,9 +47,9 @@ class Day:
         self.ev("window", change="focus", process=process, title=title, hwnd=1, pid=100)
         self.shot(process, title)
 
-    def shot(self, app, caption):
+    def shot(self, app, title):
         name = dt.datetime.fromtimestamp(self.t).strftime("%H%M%S") + f"_{len(self.shots):03d}.webp"
-        self.shots[name] = _screen(caption)
+        self.shots[name] = _screen(title, self.rng)
         self.ev("screenshot", gap=(0.4, 0.8), file=name, app=app, trigger="window", w=640, h=400)
 
     def typing(self, app, name, n_keys):
@@ -57,18 +57,41 @@ class Day:
                 keys=n_keys, backspaces=self.rng.randint(0, 3), reason="enter", no_text="disabled")
 
 
-def _screen(caption):
-    """架空の画面（ウィンドウの枠と題名だけ）を webp で作る。"""
+# 架空の画面の中身（日本語フォントが無い環境でも描けるよう英数字だけで書く）
+SCREENS = {
+    "経費一覧.xlsx - Excel": ("Expenses.xlsx - Excel", ["Date", "Item", "Amount", "Status"],
+                           lambda r: [f"12/{r.randint(1, 28):02d}", r.choice(["Taxi", "Train", "Lunch", "Books"]),
+                                      f"{r.randint(5, 300) * 10:,}", r.choice(["todo", "done"])]),
+    "経費精算システム - Google Chrome": ("expense.example.com/claims/new - Expense claim form", ["Field", "Value"],
+                                   lambda r: [r.choice(["Amount", "Category", "Date", "Memo"]), "[ input box ]"]),
+    "受信トレイ - Outlook": ("Inbox - Outlook", ["From", "Subject"],
+                         lambda r: [r.choice(["sales", "hr", "boss"]) + "@example.com", r.choice(["Weekly report", "Meeting", "Invoice"])]),
+    "チャット | Microsoft Teams": ("Chat | Microsoft Teams", ["Who", "Message"],
+                              lambda r: [r.choice(["A", "B", "C"]), r.choice(["ok", "thanks", "see you at 3pm"])]),
+    "日報.docx - Word": ("DailyReport.docx - Word", ["Daily report"], lambda r: ["Today I processed expense claims."]),
+    "Expense claim submitted": ("expense.example.com - Claim submitted", ["Result"], lambda r: ["Your claim has been submitted."]),
+}
+
+
+def _screen(title, rng):
+    """架空の画面（題名・表の見出し・数行のデータ）を webp で作る。"""
     from PIL import Image, ImageDraw
 
+    caption, header, row = SCREENS.get(title, (title.encode("ascii", "replace").decode(), ["-"], lambda r: ["-"]))
     im = Image.new("RGB", (640, 400), (243, 244, 246))
     d = ImageDraw.Draw(im)
     d.rectangle((0, 0, 640, 28), fill=(31, 111, 139))
-    d.text((10, 8), caption.encode("ascii", "replace").decode(), fill="white")
-    for y in range(48, 380, 28):
-        d.rectangle((20, y, 620, y + 18), outline=(200, 204, 212))
+    d.text((10, 8), caption, fill="white")
+    col = 600 // len(header)
+    for i, h in enumerate(header):
+        d.text((24 + i * col, 44), h, fill=(20, 20, 20))
+    for n, y in enumerate(range(68, 360, 26)):
+        d.rectangle((20, y, 620, y + 20), outline=(200, 204, 212))
+        if n < 8:
+            for i, v in enumerate(row(rng)):
+                d.text((24 + i * col, y + 5), str(v), fill=(60, 60, 60))
     buf = io.BytesIO()
-    im.save(buf, "WEBP", quality=50)
+    im.save(buf, "WEBP", quality=60)
     return buf.getvalue()
 
 
