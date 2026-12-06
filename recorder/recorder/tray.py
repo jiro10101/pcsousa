@@ -47,6 +47,7 @@ class Tray:
         self.icon = pystray.Icon("PCRecorder", _icon("recording"), "PC Recorder: 記録中",
                                  menu=self._menu())
         recorder.on_state_change = self.refresh
+        recorder.on_message = self.notify
 
     def _state(self) -> str:
         if self.rec.paused:
@@ -92,6 +93,13 @@ class Tray:
             self.icon.update_menu()
         except Exception:
             pass
+
+    def notify(self, title: str, text: str) -> None:
+        """Windows の通知（トースト）で知らせる。"""
+        try:
+            self.icon.notify(text or " ", "pcsousa: " + title)
+        except Exception:
+            log.debug("通知を出せませんでした", exc_info=True)
 
     def _copy_token(self):
         import win32clipboard

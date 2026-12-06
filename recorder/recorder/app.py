@@ -81,6 +81,7 @@ class Recorder:
         self._proc.cpu_percent(None)
 
         self.on_state_change = None   # トレイ表示の更新用 callable(Recorder)
+        self.on_message = None        # 利用者へのお知らせ用 callable(title, text)（トレイの通知）
 
     # ------------------------------------------------------------ 外部スレッドから
     def put(self, item: tuple) -> None:
@@ -330,7 +331,12 @@ class Recorder:
         elif name == "task_end":
             self._task_end(ts)
         elif name == "export_now":
-            self._maybe_export(ts, force=True)
+            if not self.cfg.export.out_dir:
+                self._message("書き出し先がありません", "config.yaml の export.out_dir を設定してください")
+            elif self._export_thread and self._export_thread.is_alive():
+                self._message("書き出し中です", "少し待ってから、もう一度試してください")
+            else:
+                self._maybe_export(ts, force=True, manual=True)
         else:
             log.warning("不明なコマンド: %s", name)
 
@@ -385,7 +391,7 @@ class Recorder:
         self._maybe_export(now)
 
     # --- 解析に渡す束の自動書き出し（export.out_dir を設定した時だけ）
-    def _maybe_export(self, now: float, force: bool = False) -> None:
+    def _maybe_export(self, now: float, force: bool = False, manual: bool = False) -> None:
         e = self.cfg.export
         if not e.out_dir or (e.interval_min <= 0 and not force):
             return
@@ -394,20 +400,40 @@ class Recorder:
         if self._export_thread and self._export_thread.is_alive():
             return
         self._last_export = now
-        self._export_thread = threading.Thread(target=self._export, args=(now,), name="export", daemon=True)
+        self._export_thread = threading.Thread(target=self._export, args=(now, manual), name="export", daemon=True)
         self._export_thread.start()
 
-    def _export(self, now: float) -> None:
+    def _export(self, now: float, manual: bool = False) -> None:
         from . import bundle   # 遅延 import（起動を軽くする）
         e = self.cfg.export
         today = dt.datetime.fromtimestamp(now).date()
+        if manual:
+            self._message("書き出しを始めました", e.out_dir)
+        written, errors = [], []
         for d in (today - dt.timedelta(days=1), today):
             try:
                 p = bundle.build(self.cfg.data_dir, self.store.cipher, d.isoformat(), e.out_dir, e.host, shots=e.shots)
                 if p:
                     log.info("書き出しました: %s", p)
-            except Exception:
+                    written.append(p.name)
+            except Exception as ex:
                 log.exception("書き出しに失敗しました（%s → %s）", d, e.out_dir)
+                errors.append(f"{d}: {type(ex).__name__}: {ex}")
+        if errors:
+            self._message("書き出しに失敗しました", "\n".join(errors)[:250])
+        elif manual:
+            if written:
+                self._message("書き出しました", "\n".join(written) + "\n→ " + e.out_dir)
+            else:
+                self._message("書き出す記録がありません", "昨日と今日の記録が見つかりませんでした")
+
+    def _message(self, title: str, text: str) -> None:
+        log.info("お知らせ: %s %s", title, text)
+        if self.on_message:
+            try:
+                self.on_message(title, text)
+            except Exception:
+                log.debug("通知に失敗", exc_info=True)
 
     def _poll_window(self, now: float, force: bool = False) -> None:
         if not force and now - self._last_poll < WINDOW_POLL_SEC:

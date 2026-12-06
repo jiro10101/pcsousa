@@ -298,3 +298,18 @@ def test_no_export_without_out_dir(env):
     rec, pf, clock, advance, events = env
     advance(1)
     assert rec._export_thread is None
+
+
+def test_export_now_reports_result(env, tmp_path):
+    rec, pf, clock, advance, events = env
+    msgs = []
+    rec.on_message = lambda title, text: msgs.append(title)
+    rec.command("export_now")                       # 書き出し先が無い
+    advance(0.1)
+    assert msgs[-1] == "書き出し先がありません"
+    rec.cfg.export.out_dir = str(tmp_path / "out")
+    rec.cfg.export.interval_min = 0                 # 自動書き出しは止めて、手動だけ確かめる
+    rec.command("export_now")
+    advance(0.1)
+    rec._export_thread.join(10)
+    assert msgs[-2:] == ["書き出しを始めました", "書き出しました"]
