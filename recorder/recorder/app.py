@@ -11,6 +11,7 @@ import logging
 import os
 import queue
 import threading
+from pathlib import Path
 import time
 import uuid
 
@@ -332,11 +333,26 @@ class Recorder:
             self._task_end(ts)
         elif name == "export_now":
             if not self.cfg.export.out_dir:
-                self._message("書き出し先がありません", "config.yaml の export.out_dir を設定してください")
+                self._message("書き出し先がありません", "トレイのメニューの「書き出し先を選ぶ…」で決めてください")
             elif self._export_thread and self._export_thread.is_alive():
                 self._message("書き出し中です", "少し待ってから、もう一度試してください")
             else:
                 self._maybe_export(ts, force=True, manual=True)
+        elif name == "set_export_dir":
+            from . import consent
+            out = str(arg or "").strip()
+            try:
+                if out:
+                    Path(out).mkdir(parents=True, exist_ok=True)
+                consent.set_export_dir(self.cfg.data_dir, out)
+            except Exception as ex:
+                log.exception("書き出し先を保存できませんでした: %s", out)
+                self._message("書き出し先を保存できませんでした", f"{type(ex).__name__}: {ex}")
+                return
+            self.cfg.export.out_dir = out
+            self._emit("export_dir_set", ts)
+            self._message("書き出し先を設定しました", out or "（書き出さない）")
+            self._notify()
         else:
             log.warning("不明なコマンド: %s", name)
 

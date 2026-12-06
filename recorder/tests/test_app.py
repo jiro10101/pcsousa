@@ -1,3 +1,4 @@
+from pathlib import Path
 """Recorder 全体の流れを、偽の Windows 層（FakePlatform）で確かめる。"""
 import datetime as dt
 
@@ -313,3 +314,16 @@ def test_export_now_reports_result(env, tmp_path):
     advance(0.1)
     rec._export_thread.join(10)
     assert msgs[-2:] == ["書き出しを始めました", "書き出しました"]
+
+
+def test_set_export_dir_from_tray(env, tmp_path):
+    rec, pf, clock, advance, events = env
+    msgs = []
+    rec.on_message = lambda title, text: msgs.append(title)
+    out = tmp_path / "chosen" / "incoming"
+    rec.command("set_export_dir", str(out))
+    advance(0.1)
+    assert msgs[-1] == "書き出し先を設定しました" and out.is_dir()
+    assert rec.cfg.export.out_dir == str(out)
+    from recorder.config import load_config
+    assert load_config(str(Path(rec.cfg.data_dir) / "config.yaml")).export.out_dir == str(out)   # 再起動後も残る

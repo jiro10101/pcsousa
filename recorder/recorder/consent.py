@@ -108,9 +108,18 @@ def ask(data_dir: str, current_export: str = "") -> bool:  # pragma: no cover - 
     ttk.Button(frm, text="参照…", command=browse).grid(column=2, row=3, padx=4)
 
     def agree():
+        from tkinter import messagebox
         out = folder.get().strip() if use_export.get() else ""
+        if use_export.get() and not out:
+            messagebox.showwarning("書き出し先", "書き出し先のフォルダを選んでください（書き出さない場合はチェックを外してください）",
+                                   parent=root)
+            return
         if out:
-            Path(out).mkdir(parents=True, exist_ok=True)
+            try:
+                Path(out).mkdir(parents=True, exist_ok=True)
+            except OSError as ex:
+                messagebox.showerror("書き出し先", f"フォルダを作れませんでした:\n{out}\n{ex}", parent=root)
+                return
         save_consent(data_dir, out)
         result["ok"] = True
         root.destroy()

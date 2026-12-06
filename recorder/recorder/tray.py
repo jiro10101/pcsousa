@@ -76,10 +76,9 @@ class Tray:
             M("今日のタイムラインを開く", lambda: threading.Thread(
                 target=self.open_timeline, daemon=True).start()),
             M("拡張機能用トークンをコピー", self._copy_token),
-            M("今すぐ書き出す", lambda: self.rec.command("export_now"),
-              enabled=lambda _: bool(self.rec.cfg.export.out_dir)),
-            M("書き出し先を開く", lambda: os.startfile(self.rec.cfg.export.out_dir),
-              enabled=lambda _: bool(self.rec.cfg.export.out_dir)),
+            M("今すぐ書き出す", lambda: self.rec.command("export_now")),
+            M("書き出し先を開く", self._open_export),
+            M("書き出し先を選ぶ…", self._choose_export),
             M("データフォルダを開く", lambda: os.startfile(self.rec.cfg.data_dir)),
             pystray.Menu.SEPARATOR,
             M("記録を終了", self._quit),
@@ -100,6 +99,32 @@ class Tray:
             self.icon.notify(text or " ", "pcsousa: " + title)
         except Exception:
             log.debug("通知を出せませんでした", exc_info=True)
+
+    def _open_export(self):
+        out = self.rec.cfg.export.out_dir
+        if not out:
+            self.notify("書き出し先がありません", "「書き出し先を選ぶ…」で決めてください")
+            return
+        try:
+            os.makedirs(out, exist_ok=True)
+            os.startfile(out)
+        except Exception as ex:
+            log.exception("書き出し先を開けませんでした: %s", out)
+            self.notify("書き出し先を開けませんでした", f"{out}\n{type(ex).__name__}: {ex}")
+
+    def _choose_export(self):
+        def run():
+            import tkinter as tk
+            from tkinter import filedialog
+            root = tk.Tk()
+            root.withdraw()
+            root.attributes("-topmost", True)
+            d = filedialog.askdirectory(parent=root, title="書き出し先のフォルダ（Google ドライブの同期フォルダなど）",
+                                        initialdir=self.rec.cfg.export.out_dir or None)
+            root.destroy()
+            if d:
+                self.rec.command("set_export_dir", os.path.normpath(d))
+        threading.Thread(target=run, name="export-dialog", daemon=True).start()
 
     def _copy_token(self):
         import win32clipboard
