@@ -334,3 +334,47 @@ class TestParseJson(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestApiKey(unittest.TestCase):
+    """Strata のようにキーが要るサーバーへ Authorization を付けて送る。"""
+
+    def test_key_header_and_sources(self):
+        from pcsousa.llm import Client, load_api_key
+        seen = []
+
+        class H(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.headers.get("Authorization"))
+                body = b'{"data": [{"id": "m"}]}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        srv = HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                kf = Path(d) / "key"
+                kf.write_text("secret-1\n")
+                llm = {"base_url": f"http://127.0.0.1:{srv.server_port}/v1", "model": "m",
+                       "timeout_sec": 5, "max_output_tokens": 10, "api_key_file": str(kf)}
+                old = os.environ.pop("PCSOUSA_LLM_KEY", None)
+                try:
+                    self.assertTrue(Client({"llm": llm}).available())
+                    os.environ["PCSOUSA_LLM_KEY"] = "secret-2"
+                    self.assertEqual(load_api_key(llm), "secret-2")
+                    del os.environ["PCSOUSA_LLM_KEY"]
+                    self.assertIsNone(load_api_key({}))
+                    self.assertTrue(Client({"llm": {**llm, "api_key_file": ""}}).available())
+                finally:
+                    if old is not None:
+                        os.environ["PCSOUSA_LLM_KEY"] = old
+        finally:
+            srv.shutdown()
+        self.assertEqual(seen, ["Bearer secret-1", None])

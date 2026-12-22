@@ -1,0 +1,12 @@
+# macOS 版の依存パッケージ（contrib/mac/setup.sh が入れる）
+pynput>=1.7.7
+pyobjc-framework-Cocoa>=10.0
+pyobjc-framework-Quartz>=10.0
+pyobjc-framework-ApplicationServices>=10.0
+mss>=9.0
+Pillow>=10.0
+psutil>=5.9
+pystray>=0.19.5
+cryptography>=42.0
+PyYAML>=6.0
+keyring>=25.0

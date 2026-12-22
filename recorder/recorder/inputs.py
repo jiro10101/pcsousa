@@ -9,6 +9,8 @@ import time
 
 from pynput import keyboard, mouse
 
+from .macutil import IS_MAC, HotkeyMatcher
+
 log = logging.getLogger(__name__)
 
 
@@ -73,7 +75,26 @@ class Hotkeys:
             cfg.pause_toggle: lambda: recorder.command("pause_toggle"),
             cfg.task_toggle: on_task_toggle,
         }
-        self.listener = keyboard.GlobalHotKeys(mapping)
+        if IS_MAC:
+            # macOS の pynput は Option を押すと文字が変わり（⌥P → π）GlobalHotKeys が一致しないため、
+            # 修飾キーとキーコードで自前に判定する
+            self.matcher = HotkeyMatcher(mapping)
+            self.listener = keyboard.Listener(on_press=self._mac_press, on_release=self._mac_release)
+        else:
+            self.listener = keyboard.GlobalHotKeys(mapping)
+
+    def _mac_press(self, key):
+        try:
+            name, _, vk = _key_parts(key)
+            self.matcher.press(name, vk)
+        except Exception:
+            log.debug("hotkey", exc_info=True)
+
+    def _mac_release(self, key):
+        try:
+            self.matcher.release(_key_parts(key)[0])
+        except Exception:
+            pass
 
     def start(self):
         self.listener.start()

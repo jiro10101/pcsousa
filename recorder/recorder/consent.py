@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import sys
 from pathlib import Path
 
 import yaml
@@ -34,6 +35,11 @@ SUMMARY = """この PC の操作を記録し、繰り返している作業を見
 下で書き出し先を選んだ場合だけ、1 時間ごとにそのフォルダへ解析用のファイルを書き出します
 （メールアドレスや電話番号らしき文字列は伏せ字にします）。外部のサーバーには送りません。
 記録中はタスクトレイに赤い丸が表示されます。"""
+
+if sys.platform == "darwin":
+    SUMMARY = (SUMMARY.replace("Ctrl+Alt+Shift+P", "control+option+shift+P")
+               .replace("タスクトレイ", "メニューバー")
+               .replace("この PC", "この Mac"))
 
 
 def has_consent(data_dir: str) -> bool:
@@ -66,8 +72,18 @@ def set_export_dir(data_dir: str, export_dir: str) -> Path:
     return path
 
 
+def mac_local_incoming() -> str:
+    """macOS で 1 台完結にする時の書き出し先（解析側の incoming/）。"""
+    return str(Path.home() / "pcsousa" / "data" / "incoming")
+
+
 def guess_drive_folder() -> str:
-    """Google ドライブ パソコン版の「マイドライブ」がありそうな場所を探す（見つからなければ空）。"""
+    """Google ドライブ パソコン版の「マイドライブ」がありそうな場所を探す（見つからなければ空）。
+
+    macOS では、同じ Mac の解析側（~/pcsousa/data/incoming）を既定にする。
+    """
+    if sys.platform == "darwin":
+        return mac_local_incoming()
     candidates = []
     for letter in "GHIJKLMNOPQRSTUVWXYZ":
         candidates += [f"{letter}:\\マイドライブ", f"{letter}:\\My Drive"]
@@ -131,3 +147,38 @@ def ask(data_dir: str, current_export: str = "") -> bool:  # pragma: no cover - 
     root.protocol("WM_DELETE_WINDOW", root.destroy)
     root.mainloop()
     return result["ok"]
+
+
+def ask_terminal(data_dir: str, export_dir: str = "", inp=input, out=print) -> bool:
+    """ターミナルで同意を取る（macOS の初回セットアップ用。launchd から起動すると画面を出しにくいため）。"""
+    out(SUMMARY)
+    out("")
+    out(f"解析用ファイルの書き出し先: {export_dir or '(書き出さない)'}")
+    ans = inp("同意して記録を始めますか？ [y/N]: ").strip().lower()
+    if ans not in ("y", "yes", "はい"):
+        out("同意しなかったため、記録は始めません。")
+        return False
+    if export_dir:
+        Path(export_dir).mkdir(parents=True, exist_ok=True)
+    save_consent(data_dir, export_dir)
+    out("同意を保存しました。")
+    return True
+
+
+def main(argv=None) -> int:
+    import argparse
+    from .config import load_config
+    ap = argparse.ArgumentParser(prog="recorder.consent", description="記録の同意をターミナルで取る")
+    ap.add_argument("--config")
+    ap.add_argument("--export", default=None, help="解析用ファイルの書き出し先（既定: 同じ Mac の incoming）")
+    a = ap.parse_args(argv)
+    cfg = load_config(a.config)
+    if has_consent(cfg.data_dir):
+        print("すでに同意済みです:", Path(cfg.data_dir) / CONSENT_FILE)
+        return 0
+    export = a.export if a.export is not None else (cfg.export.out_dir or guess_drive_folder())
+    return 0 if ask_terminal(cfg.data_dir, export) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

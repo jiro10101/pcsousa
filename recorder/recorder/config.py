@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
 
@@ -9,13 +10,20 @@ import yaml
 
 
 def default_data_dir() -> str:
+    if sys.platform == "darwin":
+        return str(Path.home() / "Library" / "Application Support" / "PCRecorder")
     base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "share")
     return str(Path(base) / "PCRecorder")
 
 
+# アプリ名は Windows ではプロセス名（chrome.exe）、macOS ではアプリ名（Google Chrome）で記録される。
+# 既定の一覧には両方の名前を入れておく
+BROWSERS = ["chrome.exe", "msedge.exe", "Google Chrome", "Microsoft Edge"]
+
+
 @dataclass
 class StorageConfig:
-    data_dir: str = ""                 # 空なら %LOCALAPPDATA%\PCRecorder
+    data_dir: str = ""                 # 空なら %LOCALAPPDATA%\PCRecorder（macOS は ~/Library/Application Support/PCRecorder）
     retention_days: int = 30           # F-STO-03 生データの保持日数
 
 
@@ -65,7 +73,7 @@ class UIAConfig:
     path_depth: int = 5
     # Chrome/Edge に UI Automation で問い合わせると、ブラウザ側がアクセシビリティを有効化して
     # CPU・メモリが増えることがある。ブラウザの要素情報は拡張機能から取るので既定でスキップ。
-    skip_processes: list = field(default_factory=lambda: ["chrome.exe", "msedge.exe"])
+    skip_processes: list = field(default_factory=lambda: list(BROWSERS))
 
 
 @dataclass
@@ -74,6 +82,10 @@ class ExclusionConfig:
     processes: list = field(default_factory=lambda: [
         "KeePass.exe", "KeePassXC.exe", "1Password.exe", "Bitwarden.exe",
         "CredentialUIBroker.exe", "LogonUI.exe", "consent.exe", "LockApp.exe",
+        # macOS
+        "1Password", "1Password 7", "Bitwarden", "KeePassXC", "Keychain Access", "キーチェーンアクセス",
+        "Passwords", "パスワード", "SecurityAgent", "loginwindow", "ScreenSaverEngine",
+        "coreautha", "universalAccessAuthWarn",
     ])
     window_title_patterns: list = field(default_factory=lambda: [
         r"(?i)keepass", r"(?i)bitwarden", r"(?i)1password",
@@ -85,12 +97,12 @@ class ExclusionConfig:
         r"(?i)/(login|signin|sign_in|sign-in|auth|oauth2?)(/|\?|$)",
         r"(?i)^https?://[^/]*bank[^/]*/",
     ])
-    browser_processes: list = field(default_factory=lambda: ["chrome.exe", "msedge.exe"])
+    browser_processes: list = field(default_factory=lambda: list(BROWSERS))
 
 
 @dataclass
 class HotkeyConfig:
-    # pynput の書式
+    # pynput の書式（macOS では <alt> が Option キー。⌘ は <cmd>）
     pause_toggle: str = "<ctrl>+<alt>+<shift>+p"   # F-REC-07
     task_toggle: str = "<ctrl>+<alt>+<shift>+t"    # F-REC-08
 

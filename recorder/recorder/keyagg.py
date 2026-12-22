@@ -3,29 +3,37 @@
 OSやUIに依存しない純粋なロジック。呼び出し側（app.py）が、セッション開始時に
 入力欄の情報を付け、確定時に入力欄の値（UI Automation）で補う。
 
-- 修飾キー（Ctrl/Alt/Win）を伴う打鍵は key_combo として個別に記録
+- 修飾キー（Ctrl/Alt/Win、macOS では Control/Option/⌘）を伴う打鍵は key_combo として個別に記録
 - Enter/Tab/Esc は入力の区切り（確定）として key_special を記録
 - それ以外は text_input セッションに溜め、区切り・クリック・窓切替・無操作で確定
 """
 from __future__ import annotations
 
+from .macutil import IS_MAC, mac_combo_char
+
 FLUSH_KEYS = {"enter", "tab", "esc"}
 
 
-def norm_modifier(name: str) -> str | None:
+def norm_modifier(name: str, mac: bool = IS_MAC) -> str | None:
     if name.startswith("ctrl"):
         return "ctrl"
     if name.startswith("alt"):
         return "alt"
     if name.startswith("cmd"):
-        return "win"
+        return "cmd" if mac else "win"     # macOS では ⌘ を cmd として残す
     if name.startswith("shift"):
         return "shift"
     return None
 
 
-def combo_label(name: str, char: str | None, vk: int | None) -> str:
-    if vk is not None and (0x41 <= vk <= 0x5A or 0x30 <= vk <= 0x39):
+def combo_label(name: str, char: str | None, vk: int | None, mac: bool = IS_MAC) -> str:
+    if mac:
+        # macOS のキーコードは Windows の仮想キーと値が違う。Option を押すと文字も変わる（⌥P → π）ので
+        # キーコードから元のキーを引く
+        c = mac_combo_char(vk)
+        if c:
+            return c
+    elif vk is not None and (0x41 <= vk <= 0x5A or 0x30 <= vk <= 0x39):
         return chr(vk).lower()
     if char:
         if len(char) == 1 and ord(char) < 32:          # Ctrl+C が '\x03' で来る場合
@@ -35,7 +43,8 @@ def combo_label(name: str, char: str | None, vk: int | None) -> str:
 
 
 class KeyAggregator:
-    def __init__(self, idle_sec: float = 3.0, max_len: int = 2000):
+    def __init__(self, idle_sec: float = 3.0, max_len: int = 2000, mac: bool = IS_MAC):
+        self.mac = mac
         self.idle_sec = idle_sec
         self.max_len = max_len
         self.mods: set[str] = set()
@@ -51,7 +60,7 @@ class KeyAggregator:
 
     def on_press(self, name: str, char: str | None, vk: int | None, ts: float) -> list[dict]:
         self._last_key_ts = ts
-        mod = norm_modifier(name)
+        mod = norm_modifier(name, self.mac)
         if mod:
             self.mods.add(mod)
             return []
@@ -61,7 +70,7 @@ class KeyAggregator:
         if held:
             keys = sorted(held) + (["shift"] if "shift" in self.mods else [])
             out.append({"type": "key_combo", "ts": ts,
-                        "combo": "+".join(keys + [combo_label(name, char, vk)])})
+                        "combo": "+".join(keys + [combo_label(name, char, vk, self.mac)])})
             return out
 
         if name in FLUSH_KEYS:
@@ -85,7 +94,7 @@ class KeyAggregator:
         return out
 
     def on_release(self, name: str) -> None:
-        mod = norm_modifier(name)
+        mod = norm_modifier(name, self.mac)
         if mod:
             self.mods.discard(mod)
 

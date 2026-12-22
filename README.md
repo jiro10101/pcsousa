@@ -9,6 +9,8 @@ Windows での PC 操作（アプリの切り替え・クリックした UI 要�
 - **打った文字は既定で記録しません。** キー入力は打鍵数だけ、フォームの値も残しません（設定で変更可）。
   パスワード欄・パスワードマネージャ・ログイン画面・銀行サイトは常に記録しません。
 
+**Mac 1 台で完結させる：** 記録・保存・解析・ローカル LLM をすべて同じ Mac で回す手順は [docs/MAC.md](docs/MAC.md) にあります。
+
 **すぐ試す：** [Colab のノートブック](colab/)を開き、`USE_SAMPLE` にチェックを入れて実行すると、架空の 1 週間分のデータで解析の流れを試せます。
 
 > 現在は開発中（v0.1）です。計画は [docs/ROADMAP.md](docs/ROADMAP.md)、記録内容は [docs/PRIVACY.md](docs/PRIVACY.md) を参照してください。
@@ -32,10 +34,11 @@ Windows での PC 操作（アプリの切り替え・クリックした UI 要�
 
 | フォルダ | 内容 |
 |---|---|
-| [`recorder/`](recorder/) | Windows 常駐の記録アプリ（Python）と Chrome 拡張 |
+| [`recorder/`](recorder/) | 常駐の記録アプリ（Python、Windows・macOS）と Chrome 拡張 |
 | [`analyzer/`](analyzer/) | 取り込み・操作ステップ化・繰り返し検出・LLM による週次解析・HTML レポート |
 | [`colab/`](colab/) | Colab ノートブック（GPU で LLM を動かして週次解析） |
 | [`contrib/nucbox/`](contrib/nucbox/) | Colab を使わず、自宅サーバー＋GPU 機で回す場合の systemd ユニット例 |
+| [`contrib/mac/`](contrib/mac/) | Mac 1 台で完結させる場合の準備・launchd 登録・週次解析（[手順](docs/MAC.md)） |
 | [`docs/`](docs/) | ロードマップ・プライバシー |
 
 ## 開発

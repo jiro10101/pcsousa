@@ -33,16 +33,23 @@ def main(argv=None) -> int:
     ap.add_argument("--no-tray", action="store_true", help="トレイを出さずコンソールで動かす（Ctrl+Cで終了）")
     a = ap.parse_args(argv)
 
-    if sys.platform != "win32":
-        print("このRecorderはWindows用です（テストは pytest で実行できます）", file=sys.stderr)
+    if sys.platform not in ("win32", "darwin"):
+        print("このRecorderはWindows・macOS用です（テストは pytest で実行できます）", file=sys.stderr)
         return 2
+    is_mac = sys.platform == "darwin"
 
     cfg = load_config(a.config)
     setup_logging(cfg.data_dir, console=a.no_tray)
     log = logging.getLogger("recorder")
 
-    from .platform_win import WindowsPlatform, acquire_single_instance
-    mutex = acquire_single_instance()
+    if is_mac:
+        from .platform_mac import MacPlatform as PlatformImpl
+        from .platform_mac import acquire_single_instance
+        mutex = acquire_single_instance(cfg.data_dir)
+    else:
+        from .platform_win import WindowsPlatform as PlatformImpl
+        from .platform_win import acquire_single_instance
+        mutex = acquire_single_instance()
     if mutex is None:
         log.info("すでに起動しています。終了します。")
         return 0
@@ -54,12 +61,23 @@ def main(argv=None) -> int:
             return 0      # 正常終了なので見張りプロセスも再起動しない
         cfg = load_config(a.config)   # 同意画面で選んだ書き出し先を読み直す
 
-    # 高DPI環境で座標とスクショの大きさがずれないようにする
-    try:
-        import ctypes
-        ctypes.windll.shcore.SetProcessDpiAwareness(2)
-    except Exception:
-        pass
+    if is_mac:
+        from . import macperm
+        try:
+            st = macperm.status()
+            log.info("macOS の権限: %s", st)
+            if not (st["accessibility"] and st["screen_recording"]):
+                log.warning("未許可の権限があります（python -m recorder.macperm --request）。"
+                            "許可されていない部分は記録されません")
+        except Exception:
+            log.warning("macOS の権限を確認できませんでした", exc_info=True)
+    else:
+        # 高DPI環境で座標とスクショの大きさがずれないようにする
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except Exception:
+            pass
 
     from .app import Recorder
     from .bridge import BridgeServer, load_or_create_token
@@ -71,7 +89,7 @@ def main(argv=None) -> int:
 
     cipher = Cipher(load_or_create_key(cfg.data_dir))
     store = EventStore(cfg.data_dir, cipher)
-    rec = Recorder(cfg, WindowsPlatform(cfg.uia), store)
+    rec = Recorder(cfg, PlatformImpl(cfg.uia), store)
 
     def task_toggle():
         if rec.task:

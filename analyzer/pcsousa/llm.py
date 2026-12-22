@@ -3,6 +3,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import re
 import urllib.error
 import urllib.request
@@ -25,10 +26,17 @@ class Client:
         # 応答のキャッシュ（途中で止まった解析を、同じ問い合わせをやり直さずに再開するため）
         self.cache_dir = Path(cache_dir) if cache_dir else None
         self.cache_hits = 0
+        self.api_key = load_api_key(c)
+
+    def _headers(self, extra=None):
+        h = dict(extra or {})
+        if self.api_key:
+            h["Authorization"] = "Bearer " + self.api_key
+        return h
 
     def _post(self, path, body):
         req = urllib.request.Request(self.base + path, data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
+                                     headers=self._headers({"Content-Type": "application/json"}))
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 return json.load(r)
@@ -37,7 +45,8 @@ class Client:
 
     def available(self):
         try:
-            with urllib.request.urlopen(self.base + "/models", timeout=10) as r:
+            req = urllib.request.Request(self.base + "/models", headers=self._headers())
+            with urllib.request.urlopen(req, timeout=10) as r:
                 json.load(r)
             return True
         except (urllib.error.URLError, TimeoutError, ValueError, OSError) as e:
@@ -78,6 +87,25 @@ class Client:
             tmp.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
             tmp.replace(path)
         return obj
+
+
+def load_api_key(llm_cfg):
+    """API キー（Strata など、キーが要るサーバー用）。
+
+    環境変数 PCSOUSA_LLM_KEY か、llm.api_key_file に書いたファイル（1 行目）から読む。
+    キーそのものは設定ファイルに書かない。無ければキーなしで呼ぶ。
+    """
+    key = os.environ.get("PCSOUSA_LLM_KEY", "").strip()
+    if key:
+        return key
+    path = (llm_cfg.get("api_key_file") or "").strip()
+    if path:
+        p = Path(path).expanduser()
+        try:
+            return p.read_text(encoding="utf-8").splitlines()[0].strip() or None
+        except (FileNotFoundError, IndexError):
+            log.warning("API キーのファイルが見つからないか空です: %s", p)
+    return None
 
 
 def parse_json(text):

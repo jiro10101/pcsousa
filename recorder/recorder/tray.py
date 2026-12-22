@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 import threading
 
 import pystray
@@ -23,9 +24,26 @@ def _icon(state: str) -> Image.Image:
     return img
 
 
+IS_MAC = sys.platform == "darwin"
+
+
+def open_path(path: str) -> None:
+    if IS_MAC:
+        from . import macui
+        macui.open_path(path)
+    else:
+        os.startfile(path)
+
+
 def ask_task_name(callback) -> None:
-    """タスク名を尋ねる小さなダイアログ（別スレッドで Tk を起動）。"""
+    """タスク名を尋ねる小さなダイアログ（別スレッドで Tk を起動。macOS は osascript）。"""
     def run():
+        if IS_MAC:
+            from . import macui
+            name = macui.ask_text("タスク名（例: note記事を投稿）", "タスクの目印")
+            if name and name.strip():
+                callback(name.strip())
+            return
         import tkinter as tk
         from tkinter import simpledialog
         root = tk.Tk()
@@ -79,7 +97,7 @@ class Tray:
             M("今すぐ書き出す", lambda: self.rec.command("export_now")),
             M("書き出し先を開く", self._open_export),
             M("書き出し先を選ぶ…", self._choose_export),
-            M("データフォルダを開く", lambda: os.startfile(self.rec.cfg.data_dir)),
+            M("データフォルダを開く", lambda: open_path(self.rec.cfg.data_dir)),
             pystray.Menu.SEPARATOR,
             M("記録を終了", self._quit),
         )
@@ -94,7 +112,12 @@ class Tray:
             pass
 
     def notify(self, title: str, text: str) -> None:
-        """Windows の通知（トースト）で知らせる。"""
+        """Windows の通知（トースト）、macOS の通知センターで知らせる。"""
+        if IS_MAC:
+            from . import macui
+            threading.Thread(target=macui.notify, args=("pcsousa: " + title, text),
+                             daemon=True).start()
+            return
         try:
             self.icon.notify(text or " ", "pcsousa: " + title)
         except Exception:
@@ -107,13 +130,19 @@ class Tray:
             return
         try:
             os.makedirs(out, exist_ok=True)
-            os.startfile(out)
+            open_path(out)
         except Exception as ex:
             log.exception("書き出し先を開けませんでした: %s", out)
             self.notify("書き出し先を開けませんでした", f"{out}\n{type(ex).__name__}: {ex}")
 
     def _choose_export(self):
         def run():
+            if IS_MAC:
+                from . import macui
+                d = macui.choose_folder("書き出し先のフォルダ（解析側の incoming フォルダなど）")
+                if d:
+                    self.rec.command("set_export_dir", os.path.normpath(d))
+                return
             import tkinter as tk
             from tkinter import filedialog
             root = tk.Tk()
@@ -127,6 +156,10 @@ class Tray:
         threading.Thread(target=run, name="export-dialog", daemon=True).start()
 
     def _copy_token(self):
+        if IS_MAC:
+            from . import macui
+            macui.copy_text(self.token)
+            return
         import win32clipboard
         win32clipboard.OpenClipboard()
         try:
